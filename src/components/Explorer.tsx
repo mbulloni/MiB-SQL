@@ -289,7 +289,8 @@ function DbChildren({ c, db, depth }: { c: string; db: string; depth: number }) 
           <Node key={F.key} id={`${c}/${db}/${F.key}`} label={F.label} icon="folder" depth={depth} hint={String(items.length)}
             menu={[{ label: F.add, action: () => (F.kind === 'table' ? openDesigner(c, db, null) : openNewObject(c, db, F.kind as EditableKind)) },
               ...(F.kind === 'table' ? [{ label: 'Manutenzione tabelle…', action: () => openMaint(c, db) },
-                { label: tr('Copia tabelle…'), action: () => useStore.getState().set({ task: { kind: 'copy', connId: c, db, tables: items.map((x) => x.name) } }) }] : [])]}>
+                { label: tr('Copia tabelle…'), action: () => useStore.getState().set({ task: { kind: 'copy', connId: c, db, tables: items.map((x) => x.name) } }) },
+                { label: tr('Sposta tabelle in un altro database…'), action: () => useStore.getState().set({ task: { kind: 'move', connId: c, db, tables: items.map((x) => x.name) } }), disabled: !items.length }] : [])]}>
             {() => items.length ? items.map((o) => {
               const qn = `${qi(db)}.${qi(o.name)}`;
               const common: MenuItem[] = [
@@ -314,6 +315,7 @@ function DbChildren({ c, db, depth }: { c: string; db: string; depth: number }) 
                         { label: 'Modifica tabella…', action: () => openDesigner(c, db, o.name) },
                         { label: 'Importa dati…', action: () => useStore.getState().set({ task: { kind: 'import', connId: c, db, table: o.name } }) },
                         { label: tr('Copia tabelle…'), action: () => useStore.getState().set({ task: { kind: 'copy', connId: c, db, tables: [o.name] } }) },
+                        { label: tr('Sposta in un altro database…'), action: () => useStore.getState().set({ task: { kind: 'move', connId: c, db, tables: [o.name] } }) },
                         { label: 'Manutenzione…', action: () => openMaint(c, db, [o.name]) },
                         { label: 'Nuovo trigger…', action: () => openNewObject(c, db, 'trigger', o.name) },
                         'sep' as const,
@@ -437,6 +439,7 @@ function ConnNode({ conn }: { conn: ConnDef }) {
             { label: tr('Documentazione del database…'), action: () => openDbTool(conn.id, db, 'docgen') },
             { label: tr('Cerca nel database…'), action: () => { const d = openServerTool(conn.id, 'search'); useStore.getState().updateDoc(d.id, { search: { text: d.search?.text ?? '', db } }); } },
             { label: tr('Copia database…'), action: () => s.set({ task: { kind: 'copy', connId: conn.id, db } }) },
+            { label: tr('Rinomina database…'), action: () => s.set({ task: { kind: 'renamedb', connId: conn.id, db } }), disabled: SYSTEM_DBS.has(db) },
             { label: tr('Indici: duplicati, inutilizzati, mancanti'), action: () => openServerTool(conn.id, 'perf', { tab: 'indexes', db }) },
             'sep',
             { label: 'Backup…', action: () => s.set({ task: { kind: 'backup', connId: conn.id, db } }) },

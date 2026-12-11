@@ -162,6 +162,10 @@ interface Api {
   ssas: {
     cube(connId: string, db: string, cube: string): Promise<CubeModel>;
   };
+  move: {
+    rename(id: string, connId: string, src: string, tgt: string): Promise<{ tables: number; code: number; skipped: { sql: string; message: string }[]; dropped: boolean }>;
+    tables(connId: string, src: string, tables: string[], tgt: string): Promise<{ moved: number }>;
+  };
   copy: {
     target(connId: string, db: string): Promise<{ exists: boolean; tables: number }>;
     run(id: string, src: { connId: string; db: string }, tgt: { connId: string; db: string }, opts: { structure: boolean; data: boolean; routines: boolean; stripDefiner: boolean; tables?: string[]; limit?: number; ifExists: 'fail' | 'replace' | 'merge' }): Promise<CopyResult>;

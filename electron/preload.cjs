@@ -139,6 +139,10 @@ contextBridge.exposeInMainWorld('api', {
   ssas: {
     cube: (connId, db, cube) => call('ssas:cube', connId, db, cube),
   },
+  move: {
+    rename: (id, connId, src, tgt) => call('db:rename', id, connId, src, tgt),
+    tables: (connId, src, tables, tgt) => call('db:moveTables', connId, src, tables, tgt),
+  },
   copy: {
     target: (connId, db) => call('copy:target', connId, db),
     run: (id, src, tgt, opts) => call('copy:run', id, src, tgt, opts),

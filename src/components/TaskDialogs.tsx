@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type CopyResult } from '../api';
-import { selectTop } from '../actions';
+import { selectTop, setDocTarget } from '../actions';
 import { createSql, newId, type TableDef } from '../design';
 import { loadDatabases, metaKey, useStore, type MetaEntry } from '../store';
 import type { Cell, Column, ColumnInfo, DbObjects } from '../types';
@@ -503,6 +503,98 @@ export function DropDbDialog({ connId, db }: { connId: string; db: string | null
       </>}
       {state.done && <div className={`status ${failed.length ? 'error' : 'ok'}`}>{t('Eliminati {0} database su {1}.', state.done.length - failed.length, state.done.length)}</div>}
       {failed.length > 0 && <ul className="copy-report">{failed.map((x) => <li key={x.db} className="error">{x.db}: {x.error}</li>)}</ul>}
+    </Modal>
+  );
+}
+
+const refreshAfterMove = (connId: string, dbs: string[]) => {
+  const s = useStore.getState();
+  for (const x of dbs) s.dropMeta(`${connId}/${x}/`);
+  loadDatabases(connId, true);
+};
+
+/** Rename of a database (MariaDB/MySQL have no RENAME DATABASE): tables move, views/routines/events are re-created. */
+export function RenameDbDialog({ connId, db }: { connId: string; db: string }) {
+  const conn = useStore((s) => s.conns.find((c) => c.id === connId));
+  const [id] = useState(() => newId('task'));
+  const p = useProgress(id);
+  const [name, setName] = useState(db);
+  const [state, setState] = useState<{ busy?: boolean; error?: string; done?: Awaited<ReturnType<typeof api.move.rename>> }>({});
+  const valid = name.trim() !== '' && name !== db && /^[^/\\.]{1,64}$/.test(name) && !/\s$/.test(name);
+  const run = async () => {
+    setState({ busy: true });
+    try {
+      const done = await api.move.rename(id, connId, db, name);
+      const s = useStore.getState();
+      refreshAfterMove(connId, [db, name]);
+      if (s.selectedDb?.connId === connId && s.selectedDb.db === db) s.set({ selectedDb: done.dropped ? { connId, db: name } : s.selectedDb });
+      if (done.dropped) for (const d of s.docs.filter((x) => x.connId === connId && x.db === db)) await setDocTarget(d.id, connId, name);
+      setState({ done });
+    } catch (err) {
+      refreshAfterMove(connId, [db, name]);
+      setState({ error: (err as Error).message });
+    }
+  };
+  const phase = { create: t('Creo il nuovo database…'), tables: t('Sposto le tabelle…'), code: t('Ricreo viste, routine ed eventi…'), drop: t('Elimino il vecchio database…') }[String(p.phase)];
+  return (
+    <Modal title={t('Rinomina database su {0}', conn?.name ?? '')} busy={state.busy} medium buttons={<>
+      <div className="spacer" />
+      <button onClick={close} disabled={state.busy}>{state.done ? t('Chiudi') : t('Annulla')}</button>
+      {!state.done && <button className="primary" disabled={state.busy || !valid} onClick={run}>{t('Rinomina')}</button>}
+    </>}>
+      {!state.done && <>
+        <label>{t('Nuovo nome di «{0}»', db)}<input value={name} autoFocus onChange={(e) => setName(e.target.value)} disabled={state.busy} /></label>
+        <p className="note">{t('Le tabelle e i dati non vengono copiati: passano al nuovo database con RENAME TABLE (istantaneo, atomico). Viste, routine ed eventi vengono ricreati; i permessi assegnati al database, le connessioni aperte su di esso e il codice che lo nomina (applicazioni, viste di altri database) vanno aggiornati a mano.')}</p>
+      </>}
+      {state.busy && <div className="status">{phase ?? t('Attendere…')}</div>}
+      {state.error && <div className="status error">{state.error}</div>}
+      {state.done && <div className={`status ${state.done.dropped ? 'ok' : 'error'}`}>
+        {state.done.dropped
+          ? t('Database rinominato in «{0}»: {1} tabelle spostate.', name, state.done.tables)
+          : t('Tabelle spostate in «{0}», ma {1} oggetti non sono stati ricreati: «{2}» è stato lasciato com\'è con le viste e le routine rimaste.', name, state.done.skipped.length, db)}
+      </div>}
+      {state.done && state.done.skipped.length > 0 && <ul className="copy-report">{state.done.skipped.map((x, i) => <li key={i} className="error">{x.sql} — {x.message}</li>)}</ul>}
+    </Modal>
+  );
+}
+
+/** Moves tables to another database of the same server with one RENAME TABLE. */
+export function MoveTablesDialog({ connId, db, tables }: { connId: string; db: string; tables: string[] }) {
+  const conn = useStore((s) => s.conns.find((c) => c.id === connId));
+  const dbEntry = useStore((s) => s.meta[metaKey.databases(connId)]) as MetaEntry<string[]> | undefined;
+  const dbs = (dbEntry?.data ?? []).filter((x) => x !== db && !SYSTEM_DBS.has(x.toLowerCase()));
+  const [tgt, setTgt] = useState('');
+  const [state, setState] = useState<{ busy?: boolean; error?: string; moved?: number }>({});
+  useEffect(() => { loadDatabases(connId); }, []);
+  const run = async () => {
+    setState({ busy: true });
+    try {
+      const r = await api.move.tables(connId, db, tables, tgt);
+      refreshAfterMove(connId, [db, tgt]);
+      setState({ moved: r.moved });
+    } catch (err) {
+      refreshAfterMove(connId, [db, tgt]);
+      setState({ error: (err as Error).message });
+    }
+  };
+  return (
+    <Modal title={t('Sposta tabelle da «{0}» su {1}', db, conn?.name ?? '')} busy={state.busy} medium buttons={<>
+      <div className="spacer" />
+      <button onClick={close} disabled={state.busy}>{state.moved !== undefined ? t('Chiudi') : t('Annulla')}</button>
+      {state.moved === undefined && <button className="primary" disabled={state.busy || !tgt} onClick={run}>{tn(tables.length, 'Sposta {0} tabella', 'Sposta {0} tabelle')}</button>}
+    </>}>
+      {state.moved === undefined && <>
+        <label>{t('Database di destinazione')}
+          <select value={tgt} onChange={(e) => setTgt(e.target.value)} disabled={state.busy}>
+            <option value="">{t('— scegli —')}</option>
+            {dbs.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <div className="table-pick">{tables.map((x) => <div key={x}>{x}</div>)}</div>
+        <p className="note">{t('Le tabelle passano al database di destinazione senza copiare i dati (RENAME TABLE, atomico); i trigger le seguono. Viste e routine che le nominano non vengono modificate.')}</p>
+      </>}
+      {state.error && <div className="status error">{state.error}</div>}
+      {state.moved !== undefined && <div className="status ok">{state.moved === 1 ? t('{0} tabella spostata in «{1}».', 1, tgt) : t('{0} tabelle spostate in «{1}».', state.moved, tgt)}</div>}
     </Modal>
   );
 }

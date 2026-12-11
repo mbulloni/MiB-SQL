@@ -10,6 +10,10 @@ Educational IDE for **MariaDB and MySQL** (and, read only, **Microsoft Fabric Wa
 
 ![Performance advice in English](docs/screenshot-33.png)
 
+## What's new in 1.14.0
+
+- **Rename database** (right-click the database) and **move tables to another database** (right-click a table or the Tables folder): tables move with one atomic `RENAME TABLE`, no data copied; triggers, views, routines and events are re-created and the old database is dropped only if everything succeeded
+
 ## What's new in 1.13.0
 
 - **Grid**: on tables without a primary key "Delete rows" now works, as in HeidiSQL: the row is matched on every column (`<=>`, NULLs included) with `LIMIT 1`, and everything is rolled back unless exactly one row matches. Rows with spatial or truncated binary values are still excluded

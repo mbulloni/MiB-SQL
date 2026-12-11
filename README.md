@@ -10,6 +10,10 @@ IDE educativo per **MariaDB e MySQL** (e, in sola lettura, **Microsoft Fabric Wa
 
 ![Database Explorer ed editor SQL](docs/screenshot-1.png)
 
+## Novità della v1.14.0
+
+- **Rinomina database** (tasto destro sul database) e **sposta tabelle in un altro database** (tasto destro su una tabella o sulla cartella Tabelle): le tabelle passano con un solo `RENAME TABLE` atomico, senza copiare i dati; trigger, viste, routine ed eventi vengono ricreati e il vecchio database è eliminato solo se tutto è riuscito
+
 ## Novità della v1.13.0
 
 - **Griglia**: sulle tabelle senza chiave primaria «Elimina righe» ora funziona, come in HeidiSQL: la riga è cercata su tutte le colonne (`<=>`, NULL compresi) con `LIMIT 1`, e l'operazione è annullata se non trova esattamente una riga. Restano escluse le righe con valori spaziali o binari troncati
