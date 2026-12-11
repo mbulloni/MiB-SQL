@@ -10,6 +10,10 @@ Educational IDE for **MariaDB and MySQL** (and, read only, **Microsoft Fabric Wa
 
 ![Performance advice in English](docs/screenshot-33.png)
 
+## What's new in 1.13.0
+
+- **Grid**: on tables without a primary key "Delete rows" now works, as in HeidiSQL: the row is matched on every column (`<=>`, NULLs included) with `LIMIT 1`, and everything is rolled back unless exactly one row matches. Rows with spatial or truncated binary values are still excluded
+
 ## What's new in 1.12.2
 
 - **Analysis Services**: verified against a real cube (SSAS 2012 through msmdpump.dll); the profile's catalog spelled in another case is no longer listed twice in the Explorer

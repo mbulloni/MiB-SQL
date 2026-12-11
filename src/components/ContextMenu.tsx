@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export type MenuItem = { label: string; action: () => void; disabled?: boolean; danger?: boolean } | 'sep';
+export type MenuItem = { label: string; action: () => void; disabled?: boolean; danger?: boolean; title?: string } | 'sep';
 
 let show: (x: number, y: number, items: MenuItem[]) => void = () => {};
 
@@ -38,7 +38,7 @@ export default function ContextMenu() {
   return (
     <div className="ctx" ref={ref} style={{ left: menu.x, top: menu.y }} onMouseDown={(e) => e.stopPropagation()}>
       {menu.items.map((it, i) => it === 'sep' ? <div key={i} className="sep" /> : (
-        <button key={i} disabled={it.disabled} className={it.danger ? 'danger' : ''} onClick={() => { setMenu(null); it.action(); }}>{it.label}</button>
+        <button key={i} disabled={it.disabled} title={it.title} className={it.danger ? 'danger' : ''} onClick={() => { setMenu(null); it.action(); }}>{it.label}</button>
       ))}
     </div>
   );

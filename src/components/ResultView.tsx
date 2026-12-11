@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { logMessage, newDoc } from '../actions';
 import {
-  addRow, duplicateRows, editCount, editTarget, emptyEdits, inline, isEdited, isHex, keyAfter, setCell, statements, toggleDelete, toHex, valueAt, type Edits,
+  addRow, duplicateRows, editCount, editTarget, emptyEdits, inline, isEdited, isHex, keyAfter, matchable, setCell, statements, toggleDelete, toHex, valueAt, type Edits,
 } from '../edits';
 import { editsBySet, isSsas, isTds, metaKey, useStore, type MetaEntry } from '../store';
 import type { Cell, Doc, IndexInfo, ResultSet } from '../types';
@@ -103,7 +103,7 @@ export default function ResultView({ doc, set, sql, at }: { doc: Doc; set: Resul
       }
       setEdits(setCell(editsBySet.get(set) ?? edits, rows, ids[i], c, columns[c].binary ? toHex(v) : typed(c, v)));
     },
-    onDeleteRows: (is) => setEdits(toggleDelete(edits, rows, is.map((i) => ids[i]).filter((p) => !insertOnly || p >= rows.length))),
+    onDeleteRows: (is) => setEdits(toggleDelete(edits, rows, is.map((i) => ids[i]).filter((p) => !insertOnly || p >= rows.length || matchable(columns, rows, p)))),
   } : undefined;
 
   // integers typed in the grid go as numbers (previews without quotes); DECIMAL/BIGINT stay strings for precision
@@ -196,7 +196,9 @@ export default function ResultView({ doc, set, sql, at }: { doc: Doc; set: Resul
         { label: t('Imposta NULL'), action: () => { let x = editsBySet.get(set) ?? edits; for (const i of sel.rows) for (const c of sel.cols) if (editing.state(i) !== 'deleted') x = setCell(x, rows, ids[i], c, null); setEdits(x); }, disabled: !sel.rows.length },
         { label: t('Aggiungi riga'), action: () => setEdits(addRow(edits)) },
         { label: t('Duplica righe'), action: () => setEdits(duplicateRows(edits, rows, columns, sel.rows.map((i) => ids[i]))), disabled: !sel.rows.length },
-        { label: deleted ? t('Ripristina righe') : t('Elimina righe'), danger: !deleted, action: () => editing.onDeleteRows(sel.rows), disabled: !sel.rows.length });
+        { label: deleted ? t('Ripristina righe') : t('Elimina righe'), danger: !deleted, action: () => editing.onDeleteRows(sel.rows),
+          disabled: !sel.rows.length || (insertOnly && !sel.rows.some((i) => ids[i] >= rows.length || matchable(columns, rows, ids[i]))),
+          title: insertOnly && sel.rows.length && !sel.rows.some((i) => ids[i] >= rows.length || matchable(columns, rows, ids[i])) ? t('Righe con valori binari troncati o spaziali: non confrontabili senza chiave primaria.') : undefined });
     }
     openMenu(e, items);
   };
@@ -240,7 +242,7 @@ export default function ResultView({ doc, set, sql, at }: { doc: Doc; set: Resul
         <div className="spacer" />
         {canEdit ? <>
           {viz.mode === 'grid' && <button onClick={() => setEdits(addRow(edits))} title={t('Aggiungi riga')}>{t('+ Riga')}</button>}
-          {insertOnly && <span className="muted" title={t('Senza chiave primaria le righe esistenti non si possono modificare né eliminare: solo inserimento.')}>{t('Solo inserimento')}</span>}
+          {insertOnly && <span className="muted" title={t('Senza chiave primaria le righe esistenti non si possono modificare; l\'eliminazione confronta tutte le colonne.')}>{t('Senza chiave primaria')}</span>}
           {pending > 0 && <>
             <span className="pending">{pending} {pending === 1 ? t('modifica') : t('modifiche')}</span>
             <button onClick={() => setPreview(stmts().map(inline).join(';\n') + ';')}>{t('Anteprima SQL')}</button>

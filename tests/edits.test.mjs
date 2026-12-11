@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRow, duplicateRows, editCount, editTarget, emptyEdits, inline, keyAfter, setCell, statements, toggleDelete, valueAt } from '../src/edits.ts';
+import { addRow, duplicateRows, editCount, editTarget, emptyEdits, inline, keyAfter, matchable, setCell, statements, toggleDelete, valueAt } from '../src/edits.ts';
 
 const col = (name, extra = {}) => ({ name, table: 't', orgTable: 'items', orgName: name, db: 'shop', type: 'VAR_STRING', length: 0, scale: 0, binary: false, notNull: false, autoIncrement: false, ...extra });
 const columns = [col('id', { type: 'INT', notNull: true, autoIncrement: true }), col('name'), col('price', { type: 'NEWDECIMAL' })];
@@ -82,13 +82,16 @@ test('binary columns go through UNHEX, also in the key', () => {
   ]);
 });
 
-test('without a key only inserts are generated and the new row is not re-read', () => {
+test('without a key updates are ignored, deletes match all columns, the new row is not re-read', () => {
   const target = editTarget(columns, []);
   let e = setCell(emptyEdits(), rows, 0, 1, 'z'); // ignored: existing rows cannot be addressed
   e = toggleDelete(e, rows, [1]);
   e = addRow(e);
   e = setCell(e, rows, 2, 1, 'new');
-  assert.deepEqual(statements(target, columns, rows, e).map(inline), ["INSERT INTO `shop`.`items` (`name`) VALUES ('new')"]);
+  assert.deepEqual(statements(target, columns, rows, e).map(inline), [
+    "DELETE FROM `shop`.`items` WHERE `id` <=> 2 AND `name` <=> 'b' AND `price` <=> NULL LIMIT 1",
+    "INSERT INTO `shop`.`items` (`name`) VALUES ('new')",
+  ]);
   assert.equal(keyAfter(target, columns, rows, e, 2, '7'), null);
 });
 
@@ -101,4 +104,17 @@ test('duplicate rows copy the values (edits included) but not the AUTO_INCREMENT
     "INSERT INTO `shop`.`items` (`name`, `price`) VALUES ('b', NULL)",
   ]);
   assert.deepEqual(duplicateRows(toggleDelete(emptyEdits(), rows, [1]), rows, columns, [1]).inserted, []);
+});
+
+test('without a key delete matches every column, NULL-safe', () => {
+  const t = editTarget(columns, []);
+  const e = toggleDelete(emptyEdits(), rows, [1]);
+  const [st] = statements(t, columns, rows, e);
+  assert.equal(st.sql, 'DELETE FROM `shop`.`items` WHERE `id` <=> ? AND `name` <=> ? AND `price` <=> ? LIMIT 1');
+  assert.deepEqual(st.params, [2, 'b', null]);
+  assert.equal(st.expectOne, true);
+  assert.equal(matchable(columns, rows, 0), true);
+  const bin = [col('id'), col('b', { type: 'BLOB', binary: true })];
+  assert.equal(matchable(bin, [[1, '0xAB…']], 0), false);
+  assert.equal(matchable([col('g', { type: 'GEOMETRY' })], [['x']], 0), false);
 });

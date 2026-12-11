@@ -13,7 +13,7 @@ export interface EditTarget {
   db: string;
   table: string;
   key: number[]; // result columns of the primary (or NOT NULL unique) key
-  insertOnly?: boolean; // no usable key: new rows can be inserted, existing ones cannot be told apart (no UPDATE/DELETE)
+  insertOnly?: boolean; // no usable key: new rows can be inserted, existing ones cannot be updated; DELETE matches every column (like HeidiSQL)
 }
 
 export const emptyEdits = (): Edits => ({ updates: {}, deleted: [], inserted: [] });
@@ -106,6 +106,10 @@ export function toggleDelete(e: Edits, rows: Cell[][], positions: number[]): Edi
   return { ...e, deleted, inserted: e.inserted.filter((_, k) => !drop.has(k)) };
 }
 
+/** Without a key a row can be deleted only if every column can be compared: no spatial values, no truncated binaries. */
+export const matchable = (columns: Column[], rows: Cell[][], r: number) =>
+  columns.every((c, j) => c.type !== 'GEOMETRY' && !(c.binary && String(rows[r][j] ?? '').endsWith('…')));
+
 /** Parameterized statements: deletes, then updates, then inserts (frees unique values before reusing them). */
 /** Binary values travel as 0x… hex: written with UNHEX(?) so they reach the column as bytes. */
 export const isHex = (v: Cell) => v === null || (typeof v === 'string' && /^(0x)?([0-9a-f]{2})*$/i.test(v));
@@ -117,9 +121,12 @@ export function statements(t: EditTarget, columns: Column[], rows: Cell[][], e: 
   const ph = (c: number) => (columns[c].binary ? 'UNHEX(?)' : '?');
   const val = (c: number, v: Cell) => (columns[c].binary && typeof v === 'string' ? v.replace(/^0x/i, '') : v);
   const where = (r: number) => ({ sql: t.key.map((k) => `${col(k)} = ${ph(k)}`).join(' AND '), params: t.key.map((k) => val(k, rows[r][k])) });
+  // no key: the row is matched on all its columns (NULL-safe); LIMIT 1 removes one of any identical copies
+  const whereAll = (r: number) => ({ sql: columns.map((_, c) => `${col(c)} <=> ${ph(c)}`).join(' AND '), params: columns.map((_, c) => val(c, rows[r][c])) });
   const out: ApplyStmt[] = [];
-  for (const r of t.insertOnly ? [] : [...e.deleted].sort((a, b) => a - b)) {
-    const w = where(r);
+  for (const r of [...e.deleted].sort((a, b) => a - b)) {
+    if (r >= rows.length) continue;
+    const w = t.insertOnly ? whereAll(r) : where(r);
     out.push({ sql: `DELETE FROM ${table} WHERE ${w.sql} LIMIT 1`, params: w.params, expectOne: true });
   }
   for (const [rs, vals] of Object.entries(e.updates)) {
