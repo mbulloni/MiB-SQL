@@ -335,6 +335,8 @@ handle('app:confirm', async (message, detail, buttons) => {
 
 ipcMain.on('win:title', (_e, title) => win.setTitle(title));
 
-app.whenReady().then(createWindow);
+// `mib-sql --mcp`: MCP server on stdio, no window (see mcp.cjs)
+if (process.argv.includes('--mcp')) app.whenReady().then(() => require('./mcp.cjs').start());
+else app.whenReady().then(createWindow);
 app.on('before-quit', () => { server.shutdown(); tds.shutdown(); xmla.shutdown(); });
 app.on('window-all-closed', () => app.quit());

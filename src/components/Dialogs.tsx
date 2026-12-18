@@ -161,6 +161,8 @@ export function ConnectionDialog() {
               {tr('Salva password nel portachiavi di sistema')}{!keyring && tr(' (non disponibile: verrà chiesta a ogni avvio)')}
             </label>
             <label>{tr('Database predefinito (opzionale)')}<input value={def.database} onChange={(e) => set({ database: e.target.value })} /></label>
+            <label className="check"><input type="checkbox" checked={!!def.mcp} onChange={(e) => set({ mcp: e.target.checked })} />{' '}{tr('Consenti agli assistenti AI l\'accesso in sola lettura (MCP)')}</label>
+            {def.mcp && <p className="note">{tr('Per usarlo: claude mcp add mib-sql -- /opt/MiB-SQL/mib-sql --mcp (con l\'AppImage: il percorso del file seguito da --mcp). Gli assistenti vedono struttura e dati di questa connessione ed eseguono solo letture; serve la password salvata nel portachiavi.')}</p>}
             <label>{tr('Colore ambiente')}
               <select value={def.color} onChange={(e) => set({ color: e.target.value })}>
                 {COLORS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}

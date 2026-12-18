@@ -10,6 +10,11 @@ IDE educativo per **MariaDB e MySQL** (e, in sola lettura, **Microsoft Fabric Wa
 
 ![Database Explorer ed editor SQL](docs/screenshot-1.png)
 
+## Novità della v1.15.0
+
+- **Server MCP in sola lettura** per gli assistenti AI (Claude Code, Claude Desktop…): `mib-sql --mcp` si avvia senza finestra e parla MCP su stdio. Per ogni connessione MariaDB/MySQL va attivata la casella **«Consenti agli assistenti AI l'accesso in sola lettura (MCP)»** nella finestra della connessione (predefinito: spenta). Strumenti: `list_connections`, `test_connection`, `list_databases`, `list_tables`, `describe_table`, `run_query`, `explain_query`, `list_history`, `list_snippets`
+- Sicurezza: una sola istruzione di lettura per chiamata, eseguita in una transazione `READ ONLY` (il server rifiuta qualsiasi scrittura, anche da funzioni), limite di 30 secondi e righe restituite limitate; la password resta nel portachiavi e non viene mai restituita. Registrazione: `claude mcp add mib-sql -- /opt/MiB-SQL/mib-sql --mcp` (con l'AppImage: il percorso del file seguito da `--mcp`)
+
 ## Novità della v1.14.0
 
 - **Rinomina database** (tasto destro sul database) e **sposta tabelle in un altro database** (tasto destro su una tabella o sulla cartella Tabelle): le tabelle passano con un solo `RENAME TABLE` atomico, senza copiare i dati; trigger, viste, routine ed eventi vengono ricreati e il vecchio database è eliminato solo se tutto è riuscito
@@ -432,6 +437,7 @@ Completata: le otto fasi previste (connessioni ed editor, griglia e modifica dat
 
 ## Limiti noti
 
+- MCP: solo connessioni MariaDB/MySQL (non Fabric/SQL Server/Analysis Services) e solo lettura; serve la password salvata nel portachiavi
 - Le modifiche in griglia usano una connessione separata da quella del documento: non vedono le transazioni aperte nello script
 - Confronto dati: oltre 200.000 differenze lo script non viene generato (il confronto sì); le colonne spaziali sono escluse; chiavi uguali solo per la collation (es. 'a'/'A' con _ci) risultano una cancellata e una inserita
 - Routine e trigger di altri utenti risultano illeggibili senza privilegi sul definer: confronto e backup li segnalano ma non possono copiarli

@@ -1878,5 +1878,7 @@
  "Attendere…": "Please wait…",
  "Il trigger {0} non è leggibile (privilegi insufficienti): le tabelle non sono state toccate.": "Trigger {0} cannot be read (insufficient privileges): the tables were not touched.",
  "Tabelle spostate, ma i trigger non sono stati ricreati in {0}: {1}": "Tables moved, but the triggers could not be re-created in {0}: {1}",
- "trigger": "trigger"
+ "trigger": "trigger",
+ "Consenti agli assistenti AI l'accesso in sola lettura (MCP)": "Allow AI assistants read-only access (MCP)",
+ "Per usarlo: claude mcp add mib-sql -- /opt/MiB-SQL/mib-sql --mcp (con l'AppImage: il percorso del file seguito da --mcp). Gli assistenti vedono struttura e dati di questa connessione ed eseguono solo letture; serve la password salvata nel portachiavi.": "To use it: claude mcp add mib-sql -- /opt/MiB-SQL/mib-sql --mcp (with the AppImage: the path of the file followed by --mcp). Assistants see the structure and data of this connection and only run reads; the password must be saved in the keyring."
 }

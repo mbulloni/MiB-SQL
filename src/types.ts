@@ -8,6 +8,7 @@ export interface ConnDef {
   auth?: 'entra' | 'sql' | 'windows' | 'basic'; // mssql: Microsoft Entra ID (default) or SQL login; ssas: Windows (NTLM, default) or Basic
   entra?: { method: 'browser' | 'device'; tenant?: string; clientId?: string };
   trustCert?: boolean; // mssql: accept a self-signed server certificate (local SQL Server)
+  mcp?: boolean; // MariaDB/MySQL: exposed read-only to AI assistants through `mib-sql --mcp` (default off)
   readOnly?: boolean; // mssql: refuse statements that write (default true)
   name: string;
   host: string;
